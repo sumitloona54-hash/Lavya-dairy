@@ -1,0 +1,335 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isFarmPathOwner(farmId) {
+      return isVerifiedUser() && farmId == request.auth.uid;
+    }
+
+    // Master Gate: verify parent farm exists and belongs to current verified user
+    function ownsParentFarm(farmId) {
+      return isFarmPathOwner(farmId)
+        && exists(/databases/$(database)/documents/farms/$(farmId))
+        && get(/databases/$(database)/documents/farms/$(farmId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprint: FarmProfile
+    function isValidFarmProfile(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 120
+        && data.villageDistrict is string && data.villageDistrict.size() <= 120
+        && data.defaultRateMode in ['ts', 'fat_snf']
+        && data.baseTsRate is number && data.baseTsRate >= 0 && data.baseTsRate <= 100
+        && data.baseFatRate is number && data.baseFatRate >= 0 && data.baseFatRate <= 100
+        && data.baseSnfRate is number && data.baseSnfRate >= 0 && data.baseSnfRate <= 100
+        && data.qualityPenaltyPerLiter is number && data.qualityPenaltyPerLiter >= 0 && data.qualityPenaltyPerLiter <= 50
+        && data.applyQualityDeduction is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Animal
+    function isValidAnimal(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.tagId is string && data.tagId.size() >= 1 && data.tagId.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.nameHi is string && data.nameHi.size() <= 80
+        && data.species in ['Buffalo', 'Cow']
+        && data.breed is string && data.breed.size() >= 1 && data.breed.size() <= 80
+        && data.bodyWeightKg is number && data.bodyWeightKg >= 10 && data.bodyWeightKg <= 1500
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && data.dobOrPurchaseDate is string && data.dobOrPurchaseDate.size() <= 30
+        && data.lactationNumber is number && data.lactationNumber >= 0 && data.lactationNumber <= 25
+        && data.status in ['Lactating', 'Pregnant', 'Dry', 'Heifer', 'Calf']
+        && data.motherId is string && data.motherId.size() <= 128
+        && data.lastHeatDate is string && data.lastHeatDate.size() <= 30
+        && data.aiDate is string && data.aiDate.size() <= 30
+        && data.sireDetails is string && data.sireDetails.size() <= 120
+        && data.expectedCalvingDate is string && data.expectedCalvingDate.size() <= 30
+        && data.dryOffDate is string && data.dryOffDate.size() <= 30
+        && data.pdCheckDate is string && data.pdCheckDate.size() <= 30
+        && data.nextVaccinationName is string && data.nextVaccinationName.size() <= 80
+        && data.nextVaccinationDate is string && data.nextVaccinationDate.size() <= 30
+        && data.nextDewormingDate is string && data.nextDewormingDate.size() <= 30
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MilkLog
+    function isValidMilkLog(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.session in ['Morning', 'Evening']
+        && data.animalId is string && data.animalId.size() >= 1 && data.animalId.size() <= 128
+        && data.animalName is string && data.animalName.size() >= 1 && data.animalName.size() <= 80
+        && data.milkType in ['Buffalo', 'Cow', 'Mixed']
+        && data.liters is number && data.liters >= 0 && data.liters <= 5000
+        && data.fatPercent is number && data.fatPercent >= 0 && data.fatPercent <= 20
+        && data.snfPercent is number && data.snfPercent >= 0 && data.snfPercent <= 20
+        && data.tsPercent is number && data.tsPercent >= 0 && data.tsPercent <= 40
+        && data.rateMode in ['ts', 'fat_snf']
+        && data.ratePerLiter is number && data.ratePerLiter >= 0 && data.ratePerLiter <= 500
+        && data.totalPayout is number && data.totalPayout >= 0 && data.totalPayout <= 1000000
+        && data.hasQualityAlert is bool
+        && data.alertNote is string && data.alertNote.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: FeedIngredient
+    function isValidFeedIngredient(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 100
+        && data.nameHi is string && data.nameHi.size() <= 100
+        && data.category in ['Concentrate', 'Green Fodder', 'Dry Fodder', 'Supplement']
+        && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 40
+        && data.unitWeightKg is number && data.unitWeightKg > 0 && data.unitWeightKg <= 10000
+        && data.pricePerUnit is number && data.pricePerUnit >= 0 && data.pricePerUnit <= 1000000
+        && data.dryMatterPct is number && data.dryMatterPct >= 1 && data.dryMatterPct <= 100
+        && data.stockKg is number && data.stockKg >= 0 && data.stockKg <= 1000000
+        && data.lowStockThresholdKg is number && data.lowStockThresholdKg >= 0 && data.lowStockThresholdKg <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: KhataTransaction
+    function isValidKhataTransaction(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.type in ['Income', 'Expense']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 100
+        && data.description is string && data.description.size() <= 250
+        && data.amount is number && data.amount >= 0 && data.amount <= 10000000
+        && data.paymentStatus in ['Paid', 'Pending', 'Partial']
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= data.amount
+        && data.createdAt is timestamp;
+    }
+
+    // Root Farm Document
+    match /farms/{farmId} {
+      allow get: if isFarmPathOwner(farmId) && isValidId(farmId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isFarmPathOwner(farmId)
+        && isValidId(farmId)
+        && incoming().keys().hasAll([
+          'ownerId', 'farmName', 'villageDistrict', 'defaultRateMode',
+          'baseTsRate', 'baseFatRate', 'baseSnfRate',
+          'qualityPenaltyPerLiter', 'applyQualityDeduction',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'farmName', 'villageDistrict', 'defaultRateMode',
+          'baseTsRate', 'baseFatRate', 'baseSnfRate',
+          'qualityPenaltyPerLiter', 'applyQualityDeduction',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidFarmProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isFarmPathOwner(farmId)
+        && isValidId(farmId)
+        && isValidFarmProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'farmName', 'villageDistrict', 'defaultRateMode',
+          'baseTsRate', 'baseFatRate', 'baseSnfRate',
+          'qualityPenaltyPerLiter', 'applyQualityDeduction',
+          'updatedAt'
+        ]);
+
+      allow delete: if isFarmPathOwner(farmId) && isValidId(farmId);
+
+      // Subcollection: Animals
+      match /animals/{animalId} {
+        allow get: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(animalId) && ownsParentFarm(farmId);
+        allow list: if isFarmPathOwner(farmId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(animalId)
+          && incoming().keys().hasAll([
+            'ownerId', 'tagId', 'name', 'nameHi', 'species', 'breed',
+            'bodyWeightKg', 'photoUrl', 'dobOrPurchaseDate', 'lactationNumber',
+            'status', 'motherId', 'lastHeatDate', 'aiDate', 'sireDetails',
+            'expectedCalvingDate', 'dryOffDate', 'pdCheckDate',
+            'nextVaccinationName', 'nextVaccinationDate', 'nextDewormingDate',
+            'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'tagId', 'name', 'nameHi', 'species', 'breed',
+            'bodyWeightKg', 'photoUrl', 'dobOrPurchaseDate', 'lactationNumber',
+            'status', 'motherId', 'lastHeatDate', 'aiDate', 'sireDetails',
+            'expectedCalvingDate', 'dryOffDate', 'pdCheckDate',
+            'nextVaccinationName', 'nextVaccinationDate', 'nextDewormingDate',
+            'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidAnimal(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsParentFarm(farmId);
+
+        allow update: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(animalId)
+          && isValidAnimal(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'tagId', 'name', 'nameHi', 'species', 'breed',
+            'bodyWeightKg', 'photoUrl', 'dobOrPurchaseDate', 'lactationNumber',
+            'status', 'motherId', 'lastHeatDate', 'aiDate', 'sireDetails',
+            'expectedCalvingDate', 'dryOffDate', 'pdCheckDate',
+            'nextVaccinationName', 'nextVaccinationDate', 'nextDewormingDate',
+            'notes', 'updatedAt'
+          ])
+          && ownsParentFarm(farmId);
+
+        allow delete: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(animalId) && ownsParentFarm(farmId);
+      }
+
+      // Subcollection: Milk Logs (append-only milking entries)
+      match /milkLogs/{logId} {
+        allow get: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(logId) && ownsParentFarm(farmId);
+        allow list: if isFarmPathOwner(farmId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(logId)
+          && incoming().keys().hasAll([
+            'ownerId', 'date', 'session', 'animalId', 'animalName',
+            'milkType', 'liters', 'fatPercent', 'snfPercent', 'tsPercent',
+            'rateMode', 'ratePerLiter', 'totalPayout', 'hasQualityAlert',
+            'alertNote', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'date', 'session', 'animalId', 'animalName',
+            'milkType', 'liters', 'fatPercent', 'snfPercent', 'tsPercent',
+            'rateMode', 'ratePerLiter', 'totalPayout', 'hasQualityAlert',
+            'alertNote', 'createdAt'
+          ])
+          && isValidMilkLog(incoming())
+          && incoming().createdAt == request.time
+          && ownsParentFarm(farmId);
+
+        allow update: if false;
+
+        allow delete: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(logId) && ownsParentFarm(farmId);
+      }
+
+      // Subcollection: Feed & Fodder Stock Master
+      match /feedItems/{itemId} {
+        allow get: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(itemId) && ownsParentFarm(farmId);
+        allow list: if isFarmPathOwner(farmId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(itemId)
+          && incoming().keys().hasAll([
+            'ownerId', 'nameEn', 'nameHi', 'category', 'unitLabel',
+            'unitWeightKg', 'pricePerUnit', 'dryMatterPct', 'stockKg',
+            'lowStockThresholdKg', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'nameEn', 'nameHi', 'category', 'unitLabel',
+            'unitWeightKg', 'pricePerUnit', 'dryMatterPct', 'stockKg',
+            'lowStockThresholdKg', 'updatedAt'
+          ])
+          && isValidFeedIngredient(incoming())
+          && incoming().updatedAt == request.time
+          && ownsParentFarm(farmId);
+
+        allow update: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(itemId)
+          && isValidFeedIngredient(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'nameEn', 'nameHi', 'category', 'unitLabel',
+            'unitWeightKg', 'pricePerUnit', 'dryMatterPct', 'stockKg',
+            'lowStockThresholdKg', 'updatedAt'
+          ])
+          && ownsParentFarm(farmId);
+
+        allow delete: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(itemId) && ownsParentFarm(farmId);
+      }
+
+      // Subcollection: Khata Transactions
+      match /transactions/{txId} {
+        allow get: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(txId) && ownsParentFarm(farmId);
+        allow list: if isFarmPathOwner(farmId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(txId)
+          && incoming().keys().hasAll([
+            'ownerId', 'date', 'type', 'category', 'partyName',
+            'description', 'amount', 'paymentStatus', 'paidAmount', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'date', 'type', 'category', 'partyName',
+            'description', 'amount', 'paymentStatus', 'paidAmount', 'createdAt'
+          ])
+          && isValidKhataTransaction(incoming())
+          && incoming().createdAt == request.time
+          && ownsParentFarm(farmId);
+
+        // Action-based update: settle pending/partial payment or edit notes (terminal Paid lock enforced)
+        allow update: if isFarmPathOwner(farmId)
+          && isValidId(farmId)
+          && isValidId(txId)
+          && isValidKhataTransaction(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && existing().paymentStatus != 'Paid'
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'paymentStatus', 'paidAmount', 'description'
+          ])
+          && ownsParentFarm(farmId);
+
+        allow delete: if isFarmPathOwner(farmId) && isValidId(farmId) && isValidId(txId) && ownsParentFarm(farmId);
+      }
+    }
+  }
+}

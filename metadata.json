@@ -1,0 +1,6 @@
+{
+  "name": "Lavya Dairy Farm Manager",
+  "description": "Mobile-first bilingual PWA for Haryana dairy farms: herd management, Murrah & HF milk rate calculator, smart ration formulation, fodder inventory, and A5 khata accounting with offline-first Firebase sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

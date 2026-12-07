@@ -1,0 +1,415 @@
+{
+  "entities": {
+    "FarmProfile": {
+      "title": "FarmProfile",
+      "description": "Root farm profile and milk rate formula settings owned by an authenticated dairy farmer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the farm owner."
+        },
+        "farmName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Name of the dairy farm."
+        },
+        "villageDistrict": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Village and district in Haryana."
+        },
+        "defaultRateMode": {
+          "type": "string",
+          "enum": ["ts", "fat_snf"],
+          "description": "Default Indian dairy pricing mode."
+        },
+        "baseTsRate": {
+          "type": "number",
+          "description": "Rupees per percent of Total Solids (Fat + SNF)."
+        },
+        "baseFatRate": {
+          "type": "number",
+          "description": "Rupees per percent Fat in 60:40 ratio mode."
+        },
+        "baseSnfRate": {
+          "type": "number",
+          "description": "Rupees per percent SNF in 60:40 ratio mode."
+        },
+        "qualityPenaltyPerLiter": {
+          "type": "number",
+          "description": "Automatic deduction per liter when Fat or SNF falls below threshold."
+        },
+        "applyQualityDeduction": {
+          "type": "boolean",
+          "description": "Whether to automatically deduct penalty on low Fat/SNF."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of farm profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "farmName",
+        "defaultRateMode",
+        "baseTsRate",
+        "baseFatRate",
+        "baseSnfRate",
+        "qualityPenaltyPerLiter",
+        "applyQualityDeduction",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Animal": {
+      "title": "Animal",
+      "description": "Livestock animal profile belonging to a dairy farm.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tagId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameHi": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "species": {
+          "type": "string",
+          "enum": ["Buffalo", "Cow"]
+        },
+        "breed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bodyWeightKg": {
+          "type": "number"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dobOrPurchaseDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "lactationNumber": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Lactating", "Pregnant", "Dry", "Heifer", "Calf"]
+        },
+        "motherId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastHeatDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "aiDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "sireDetails": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "expectedCalvingDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "dryOffDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "pdCheckDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "nextVaccinationName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nextVaccinationDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "nextDewormingDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "tagId",
+        "name",
+        "species",
+        "breed",
+        "bodyWeightKg",
+        "dobOrPurchaseDate",
+        "lactationNumber",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MilkLog": {
+      "title": "MilkLog",
+      "description": "Daily morning or evening milking entry with Fat, SNF, TS and calculated payout.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "session": {
+          "type": "string",
+          "enum": ["Morning", "Evening"]
+        },
+        "animalId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "animalName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "milkType": {
+          "type": "string",
+          "enum": ["Buffalo", "Cow", "Mixed"]
+        },
+        "liters": {
+          "type": "number"
+        },
+        "fatPercent": {
+          "type": "number"
+        },
+        "snfPercent": {
+          "type": "number"
+        },
+        "tsPercent": {
+          "type": "number"
+        },
+        "rateMode": {
+          "type": "string",
+          "enum": ["ts", "fat_snf"]
+        },
+        "ratePerLiter": {
+          "type": "number"
+        },
+        "totalPayout": {
+          "type": "number"
+        },
+        "hasQualityAlert": {
+          "type": "boolean"
+        },
+        "alertNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "session",
+        "animalId",
+        "animalName",
+        "milkType",
+        "liters",
+        "fatPercent",
+        "snfPercent",
+        "tsPercent",
+        "rateMode",
+        "ratePerLiter",
+        "totalPayout",
+        "hasQualityAlert",
+        "createdAt"
+      ]
+    },
+    "FeedIngredient": {
+      "title": "FeedIngredient",
+      "description": "Feed or fodder ingredient master with cost per kg, dry matter percentage, and inventory stock.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "nameHi": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Concentrate", "Green Fodder", "Dry Fodder", "Supplement"]
+        },
+        "unitLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "unitWeightKg": {
+          "type": "number"
+        },
+        "pricePerUnit": {
+          "type": "number"
+        },
+        "dryMatterPct": {
+          "type": "number"
+        },
+        "stockKg": {
+          "type": "number"
+        },
+        "lowStockThresholdKg": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "nameEn",
+        "category",
+        "unitLabel",
+        "unitWeightKg",
+        "pricePerUnit",
+        "dryMatterPct",
+        "stockKg",
+        "lowStockThresholdKg",
+        "updatedAt"
+      ]
+    },
+    "KhataTransaction": {
+      "title": "KhataTransaction",
+      "description": "A5 farm ledger income or expense entry with payment status tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Income", "Expense"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "partyName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Paid", "Pending", "Partial"]
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "type",
+        "category",
+        "partyName",
+        "amount",
+        "paymentStatus",
+        "paidAmount",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/FarmProfile" },
+      "description": "Farm settings and owner root document."
+    },
+    "/farms/{farmId}/animals/{animalId}": {
+      "schema": { "$ref": "#/entities/Animal" },
+      "description": "Herd animal profiles belonging to the farm."
+    },
+    "/farms/{farmId}/milkLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MilkLog" },
+      "description": "Daily morning and evening milking records."
+    },
+    "/farms/{farmId}/feedItems/{itemId}": {
+      "schema": { "$ref": "#/entities/FeedIngredient" },
+      "description": "Feed and fodder master ingredients and stock inventory."
+    },
+    "/farms/{farmId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/KhataTransaction" },
+      "description": "Farm Khata income and expense ledger entries."
+    }
+  }
+}
